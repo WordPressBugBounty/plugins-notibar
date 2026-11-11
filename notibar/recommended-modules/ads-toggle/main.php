@@ -47,13 +47,26 @@ if ( ! class_exists( 'NjtAdsToggle' ) ) {
 
 		/**
 		 * AJAX: flip a consumer's single ads switch on/off.
-		 * Verify nonce → capability → resolve consumer_slug against Registry::is_ads_consumer()
-		 * (rejects arbitrary slugs so a caller can't write arbitrary njt_ads_toggle_* options).
+		 * Verify nonce → capability → Registry supports is_ads_consumer() → resolve consumer_slug
+		 * against it (rejects arbitrary slugs so a caller can't write arbitrary njt_ads_toggle_*
+		 * options).
 		 */
 		public function handle_update() {
 			check_ajax_referer( self::NONCE, 'nonce' );
 			if ( ! current_user_can( 'manage_options' ) ) {
 				wp_send_json_error( [ 'message' => __( 'You are not allowed to do this.', 'filebird' ) ], 403 );
+			}
+
+			// is_ads_consumer() arrived in Registry 1.3.0, but the Registry class is shared across
+			// every consumer plugin on the site and the first copy to load wins (registry.php bails
+			// rather than redeclare). A sibling plugin shipping an older copy therefore leaves the
+			// class defined with this method missing.
+			//
+			// Fail CLOSED, unlike njt_ads_toggle_is_enabled() in functions.php: this call is the
+			// allow-list that gates the update_option() write below, so a Registry that cannot
+			// answer must reject the request rather than let an unvalidated slug through.
+			if ( ! method_exists( '\YayRecommendedModules\Registry', 'is_ads_consumer' ) ) {
+				wp_send_json_error( [ 'message' => __( 'Ads toggle is unavailable on this site.', 'filebird' ) ] );
 			}
 
 			$consumer_slug = isset( $_POST['consumer_slug'] ) ? sanitize_key( wp_unslash( $_POST['consumer_slug'] ) ) : '';

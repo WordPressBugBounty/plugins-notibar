@@ -8,7 +8,8 @@
  *
  * String name pattern (stable, used as the translation key in both engines):
  *   bar-{id}-text | bar-{id}-textMobile | bar-{id}-buttonText |
- *   bar-{id}-buttonUrl | bar-{id}-buttonTextMobile | bar-{id}-buttonUrlMobile
+ *   bar-{id}-buttonUrl | bar-{id}-buttonTextMobile | bar-{id}-buttonUrlMobile |
+ *   bar-{id}-buttonCopiedText | bar-{id}-buttonCopiedTextMobile
  *
  * @package NjtNotificationBar\NotificationBar
  * @since   3.1.4
@@ -38,6 +39,10 @@ class BarTranslatableStrings {
 		'buttonUrl'        => [ 'content', 'button', 'url' ],
 		'buttonTextMobile' => [ 'content', 'buttonMobile', 'text' ],
 		'buttonUrlMobile'  => [ 'content', 'buttonMobile', 'url' ],
+		// "Copied!" feedback label of a copy-action button. The copied value
+		// itself (copyValue, e.g. a coupon code) is deliberately NOT translatable.
+		'buttonCopiedText'       => [ 'content', 'button', 'copiedText' ],
+		'buttonCopiedTextMobile' => [ 'content', 'buttonMobile', 'copiedText' ],
 	];
 
 	/**

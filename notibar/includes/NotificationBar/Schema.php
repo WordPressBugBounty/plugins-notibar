@@ -325,7 +325,8 @@ class Schema {
 	/**
 	 * Return a default button definition.
 	 *
-	 * action: 'link' (open url) | 'close' (dismiss the bar). 'link' keeps the
+	 * action: 'link' (open url) | 'close' (dismiss the bar) | 'copy' (copy
+	 * copyValue to the clipboard, e.g. a coupon code). 'link' keeps the
 	 * historical behaviour and is the backward-compatible default for data that
 	 * predates this field.
 	 *
@@ -348,6 +349,12 @@ class Schema {
 			// dismissal cookie TTL, independent of behavior.reopenAfterDays (which
 			// governs the × close control). 0 = never auto-reopen.
 			'reopenAfterDays' => 1,
+			// Hidden value copied to the clipboard when action is 'copy' (e.g. a
+			// coupon code); not shown on the button itself.
+			'copyValue'       => '',
+			// Label shown briefly after a successful copy. Required for the copy
+			// to work: '' = the button does nothing (no fallback label).
+			'copiedText'      => '',
 		];
 	}
 

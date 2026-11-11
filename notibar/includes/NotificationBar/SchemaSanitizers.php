@@ -208,9 +208,9 @@ trait SchemaSanitizers {
 			? mb_substr( $text_norm, 0, 200 )
 			: substr( $text_norm, 0, 200 );
 
-		// action: only 'link' or 'close'. Unknown/missing falls back to the
-		// default ('link'), keeping pre-existing data backward-compatible.
-		$action = ( isset( $b['action'] ) && in_array( $b['action'], [ 'link', 'close' ], true ) )
+		// action: only 'link', 'close' or 'copy'. Unknown/missing falls back to
+		// the default ('link'), keeping pre-existing data backward-compatible.
+		$action = ( isset( $b['action'] ) && in_array( $b['action'], [ 'link', 'close', 'copy' ], true ) )
 			? $b['action']
 			: $default['action'];
 
@@ -230,6 +230,12 @@ trait SchemaSanitizers {
 			isset( $b['reopenAfterDays'] ) ? intval( $b['reopenAfterDays'] ) : $default['reopenAfterDays']
 		) );
 
+		// copyValue / copiedText (used when action is 'copy'): plain strings,
+		// same policy as button text — no tag stripping (a code like "A<B" must
+		// survive), escaped at render via escapeAttr/escapeText, length-capped.
+		$copy_value  = trim( self::sanitizeButtonPlainString( $b, $default, 'copyValue', 500 ) );
+		$copied_text = trim( self::sanitizeButtonPlainString( $b, $default, 'copiedText', 100 ) );
+
 		return [
 			'enabled'    => isset( $b['enabled'] ) ? (bool) $b['enabled'] : $default['enabled'],
 			'text'       => $text,
@@ -242,7 +248,27 @@ trait SchemaSanitizers {
 			'attention'  => $attention,
 			'hover'      => $hover,
 			'reopenAfterDays' => $reopen,
+			'copyValue'       => $copy_value,
+			'copiedText'      => $copied_text,
 		];
+	}
+
+	/**
+	 * Sanitize a plain (non-HTML) button string field: invalid UTF-8 stripped,
+	 * length capped. Output escaping happens at render time.
+	 *
+	 * @param  array  $b       Raw button data.
+	 * @param  array  $default Default button values.
+	 * @param  string $key     Field key.
+	 * @param  int    $max     Max length in characters.
+	 * @return string
+	 */
+	private static function sanitizeButtonPlainString( array $b, array $default, string $key, int $max ): string {
+		$fallback = isset( $default[ $key ] ) ? (string) $default[ $key ] : '';
+		$raw      = isset( $b[ $key ] ) && is_scalar( $b[ $key ] ) ? (string) $b[ $key ] : $fallback;
+		$norm     = wp_check_invalid_utf8( $raw );
+
+		return function_exists( 'mb_substr' ) ? mb_substr( $norm, 0, $max ) : substr( $norm, 0, $max );
 	}
 
 	/**

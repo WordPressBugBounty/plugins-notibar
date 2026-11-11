@@ -141,6 +141,11 @@ class NotificationBarHandle {
 		// every visitor counts to the same instant. Pro-only; no-op in Lite.
 		$bars = CountdownResolver::apply( $bars );
 
+		// Public integration point (both editions): let integrators veto each
+		// bar via the njt_nofi_should_render filter. Vetoed bars are dropped
+		// from the inline payload, so they never reach the page HTML.
+		$bars = $this->applyShouldRenderFilter( $bars, $context );
+
 		// Server-side pre-filter: skip enqueue entirely if no bar can show.
 		if ( empty( $this->filterBarsServer( $bars ) ) ) {
 			return;
@@ -160,7 +165,26 @@ class NotificationBarHandle {
 	 * @return void
 	 */
 	public function renderFooterOutput(): void {
-		echo '<div id="njt-notibar-slot" role="status" aria-live="polite" style="content-visibility: visible;"></div>' . "\n";
+		$slot_html = '<div id="njt-notibar-slot" role="status" aria-live="polite" style="content-visibility: visible;"></div>';
+
+		/**
+		 * Filter the server-rendered slot shell markup.
+		 *
+		 * Bars themselves are rendered client-side (src/shared/render-bar.js)
+		 * into this slot from window.njtNotibarData, so this is the only
+		 * server-side bar HTML. Keep the #njt-notibar-slot element (id intact)
+		 * or the frontend runtime creates its own slot at the end of <body>.
+		 *
+		 * @since 3.2.4
+		 *
+		 * @param string $slot_html Slot shell markup.
+		 * @param array  $bars      Bars inlined for this request (post filters).
+		 * @param array  $context   Render context (see getRenderContext()).
+		 */
+		$slot_html = (string) apply_filters( 'njt_nofi_slot_html', $slot_html, $this->all_bars, $this->render_context );
+
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core markup or integrator-filtered markup.
+		echo $slot_html . "\n";
 
 		$payload = [
 			'bars'   => $this->all_bars,
@@ -173,6 +197,7 @@ class NotificationBarHandle {
 		if ( defined( 'NJT_NOFI_IS_PRO' ) && NJT_NOFI_IS_PRO ) {
 			$payload['i18n'] = CountdownResolver::labels();
 		}
+
 
 		wp_add_inline_script(
 			'njt-notibar-frontend',
@@ -188,7 +213,7 @@ class NotificationBarHandle {
 	/**
 	 * Build the render context from the current WP query.
 	 *
-	 * @return array{pageId:int,postId:int,isHome:bool,isSingleProduct:bool,theme:string,serverNow:int,serverWeekday:int,serverHHMM:string,currentCptType:string,currentObjectId:int}
+	 * @return array{pageId:int,postId:int,isHome:bool,isSingleProduct:bool,theme:string,serverNow:int,serverWeekday:int,serverHHMM:string,currentCptType:string,currentObjectId:int,productId:int}
 	 */
 	private function getRenderContext(): array {
 		$object_id = (int) get_queried_object_id();
@@ -262,10 +287,67 @@ class NotificationBarHandle {
 			'serverHHMM'       => current_time( 'H:i' ),
 			'currentCptType'   => $current_cpt_type,
 			'currentObjectId'  => $object_id,
+			// v3.2.4 — WooCommerce product ID on a single product page, else 0
+			// (WC inactive, archives, any other page). Always an int.
+			'productId'        => $is_single_product ? $object_id : 0,
 		];
 	}
 
 
+
+	/**
+	 * Apply the public njt_nofi_should_render filter to every bar.
+	 *
+	 * Veto-only by design: a bar is dropped from the inline payload only when
+	 * it passed the built-in server pre-check AND a callback returned false.
+	 * Bars that already fail the pre-check are kept exactly as before (the
+	 * client-side filter hides them), so with no callbacks attached the payload
+	 * is byte-identical to previous versions. Returning true never bypasses the
+	 * client-side rules in src/shared/filter-bars.js (page targeting, device,
+	 * schedule, dismissal cookie) — those still run in the browser.
+	 *
+	 * @param array $bars    Bars after string/token/countdown resolution.
+	 * @param array $context Render context (see getRenderContext()).
+	 * @return array Surviving bars (re-indexed).
+	 */
+	private function applyShouldRenderFilter( array $bars, array $context ): array {
+		if ( ! has_filter( 'njt_nofi_should_render' ) ) {
+			return $bars;
+		}
+
+		$now      = current_time( 'timestamp' );
+		$weekday  = (int) current_time( 'w' );
+		$hhmm_now = current_time( 'H:i' );
+
+		$out = [];
+		foreach ( $bars as $bar ) {
+			$default = $this->passesServerPreFilter( $bar, $now, $weekday, $hhmm_now );
+
+			/**
+			 * Filter whether a bar may be output on the current request.
+			 *
+			 * Server-side only. Runs after the audience/country gates (Pro),
+			 * WPML/Polylang string resolution, dynamic tokens and countdown
+			 * resolution, before the bars are inlined into the page.
+			 *
+			 * @since 3.2.4
+			 *
+			 * @param bool  $should_render Whether the bar passed Notibar's own
+			 *                             server pre-check (enabled, has a
+			 *                             device, inside its schedule).
+			 * @param array $bar           Bar data (bar id in $bar['id']).
+			 * @param array $context       Render context (see getRenderContext()).
+			 */
+			$should_render = (bool) apply_filters( 'njt_nofi_should_render', $default, $bar, $context );
+
+			if ( $default && ! $should_render ) {
+				continue; // Vetoed by an integrator.
+			}
+			$out[] = $bar;
+		}
+
+		return $out;
+	}
 
 	/**
 	 * Server-side bar pre-filter (enabled + non-empty devices).
@@ -284,20 +366,33 @@ class NotificationBarHandle {
 		$hhmm_now = current_time( 'H:i' );               // "HH:MM"
 
 		return array_values( array_filter( $bars, function ( $bar ) use ( $now, $weekday, $hhmm_now ) {
-			if ( ! is_array( $bar ) ) {
-				return false;
-			}
-			if ( ! ( $bar['enabled'] ?? false ) ) {
-				return false;
-			}
-			if ( empty( $bar['display']['devices'] ?? [] ) ) {
-				return false;
-			}
-			if ( ! $this->passesSchedule( $bar, $now, $weekday, $hhmm_now ) ) {
-				return false;
-			}
-			return true;
+			return $this->passesServerPreFilter( $bar, $now, $weekday, $hhmm_now );
 		} ) );
+	}
+
+	/**
+	 * Single-bar server pre-check (enabled + non-empty devices + schedule).
+	 *
+	 * @param mixed  $bar      Bar array.
+	 * @param int    $now      Current unix timestamp (site TZ).
+	 * @param int    $weekday  0..6 (Sun..Sat) — site TZ.
+	 * @param string $hhmm_now "HH:MM" site-local time.
+	 * @return bool
+	 */
+	private function passesServerPreFilter( $bar, int $now, int $weekday, string $hhmm_now ): bool {
+		if ( ! is_array( $bar ) ) {
+			return false;
+		}
+		if ( ! ( $bar['enabled'] ?? false ) ) {
+			return false;
+		}
+		if ( empty( $bar['display']['devices'] ?? [] ) ) {
+			return false;
+		}
+		if ( ! $this->passesSchedule( $bar, $now, $weekday, $hhmm_now ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**

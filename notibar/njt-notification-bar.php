@@ -3,7 +3,7 @@
  * Plugin Name: Notibar - WordPress Notification Bar
  * Plugin URI: https://ninjateam.org/notibar-wordpress-notification-bar
  * Description: Multiple notification bars with React-powered Customizer editor, live preview, rotation mode, and per-bar display rules.
- * Version: 3.2.3
+ * Version: 3.2.4
  * Author: Ninja Team
  * Author URI: https://ninjateam.org
  * Text Domain: notibar
@@ -17,7 +17,7 @@ namespace NjtNotificationBar;
 defined('ABSPATH') || exit;
 
 define('NJT_NOFI_PREFIX', 'njt_nofi');
-define('NJT_NOFI_VERSION', '3.2.3');
+define('NJT_NOFI_VERSION', '3.2.4');
 
 define('NJT_NOFI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('NJT_NOFI_PLUGIN_PATH', plugin_dir_path(__FILE__));
@@ -69,7 +69,13 @@ if ( file_exists( __DIR__ . '/recommended-modules/loader.php' ) ) {
 // already exist), and before plugins_loaded:0 (Registry::load_winners()) so the registration isn't
 // dropped as "late". 'notibar' (this plugin's own slug, matching its text domain) is reused as the
 // consumer_slug everywhere else this toggle is wired up (AssetLoader.php).
-if ( class_exists( '\YayRecommendedModules\Registry' ) ) {
+//
+// method_exists(), not class_exists(): the Registry class is shared across every Yay plugin on the
+// site and the FIRST copy to load wins (recommended-modules/registry.php bails rather than
+// redeclare). A sibling plugin shipping an older registry — e.g. FileBird's 1.1.0, which predates
+// the ads-consumer API added in 1.3.0 — therefore leaves the class defined but this method missing,
+// which fatals the activation. The ads toggle just degrades to "always on" in that case.
+if ( method_exists( '\YayRecommendedModules\Registry', 'register_ads_consumer' ) ) {
 	foreach (
 		[
 			'filebird-dashboard-widget',
@@ -127,6 +133,11 @@ if ( ! function_exists( 'NjtNotificationBar\\init' ) ) {
     // translations at render via the njt_nofi_resolve_strings filter. Silent
     // no-op when Polylang is not active.
     NotificationBar\PolylangBridge::getInstance();
+
+    // v3.2.4 — purge full-page caches (WP Rocket, LiteSpeed, W3TC, ...) when bar
+    // data changes so visitors don't see stale bars. Registered after the
+    // plugins_loaded:5 migrations so upgrade-time option copies don't purge.
+    NotificationBar\CachePurger::getInstance();
   }
 }
 add_action('plugins_loaded', 'NjtNotificationBar\\init');

@@ -151,6 +151,17 @@ class AssetLoader {
 			'roles'        => $roles,
 			'defaultBar'   => Schema::defaultBar(),
 			'defaultGlobal' => Schema::defaultGlobal(),
+			// Suite plugins the admin UI can tailor hints to (template gallery).
+			// YayBoost defines YAYBOOST_VERSION in its main file on plugin load,
+			// so the constant is reliable by the time Customizer assets enqueue.
+			'integrations'  => [
+				'yayboost' => defined( 'YAYBOOST_VERSION' ),
+			],
+			// Third-party {token}s to list under "Integrations" in the Insert
+			// variable picker. Built in PHP from `njt_nofi_dynamic_token_labels`
+			// so a sibling plugin needs no JS change.
+			// See DynamicContent::pickerLabels().
+			'dynamicTokens' => DynamicContent::pickerLabels(),
 			'colorPresets' => [
 				[ 'bg' => '#9af4cf', 'btnBg' => '#1919cf', 'text' => '#1919cf', 'btnText' => '#ffffff' ],
 				[ 'bg' => '#fff799', 'btnBg' => '#1919cf', 'text' => '#e65100', 'btnText' => '#ffffff' ],

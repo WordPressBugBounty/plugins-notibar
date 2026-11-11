@@ -14,10 +14,20 @@ defined( 'ABSPATH' ) || exit;
  * a single on/off switch that controls all 3 together. Each consumer plugin registers which
  * ad-module slugs it bundles via \YayRecommendedModules\Registry::register_ads_consumer(), e.g.:
  *
- *   \YayRecommendedModules\Registry::register_ads_consumer( 'whatsapp-wp', 'filebird-dashboard-widget' );
- *   \YayRecommendedModules\Registry::register_ads_consumer( 'whatsapp-wp', 'filebird-sidebar-popup' );
+ *   if ( method_exists( '\YayRecommendedModules\Registry', 'register_ads_consumer' ) ) {
+ *       \YayRecommendedModules\Registry::register_ads_consumer( 'whatsapp-wp', 'filebird-dashboard-widget' );
+ *       \YayRecommendedModules\Registry::register_ads_consumer( 'whatsapp-wp', 'filebird-sidebar-popup' );
+ *   }
  *
  * (called AFTER requiring recommended-modules/loader.php, since the Registry class must exist.)
+ *
+ * GUARD WITH method_exists(), NOT class_exists(): the Registry class is shared site-wide and the
+ * FIRST copy to load wins — registry.php bails rather than redeclare it (see its header). A
+ * sibling plugin shipping a Registry older than 1.3.0, which added the ads-consumer API, therefore
+ * leaves the class defined but these methods missing, so a class_exists() guard still fatals with
+ * "Call to undefined method". A consumer plugin that calls this from its main plugin file fatals
+ * on ACTIVATION, since plugin_sandbox_scrape() runs it with every other active plugin already
+ * loaded. Skipping registration is harmless: the consumer's ads just stay on.
  *
  * PER-AD-MODULE, AND-aggregated across consumers: njt_ads_toggle_is_enabled( $ad_slug ) ORs
  * every consumer registered against that ad — the ad only fully disappears once ALL of its

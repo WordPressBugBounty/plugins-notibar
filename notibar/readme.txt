@@ -5,7 +5,7 @@ Tags: notification bar, banner, top bar, announcement, cta
 Requires at least: 4.0
 Requires PHP: 5.3.1
 Tested up to: 7.1
-Stable tag: 3.2.3
+Stable tag: 3.2.4
 License: GPL-2.0+
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -134,6 +134,15 @@ Upon activation, you will see a new **Notibar** menu. Simply click to customize 
 2. Edit content and preview it
 
 == Changelog ==
+
+= Nov 11, 2026 - Version 3.2.4 =
+- Added: Start from a template - ready-made bars for Black Friday, Cyber Monday and holidays
+- Added: "Copy to clipboard" button action, e.g. to let visitors copy a coupon code
+- Added: Live cart variables {cart_total}, {cart_count} and {free_shipping_remaining} that stay correct behind page caches (Pro)
+- Added: Other plugins can add their own variables to the "Insert variable" picker (Pro)
+- Added: Developer hooks for integrations
+- Improved: Page caches (WP Rocket, LiteSpeed, W3 Total Cache, WP Super Cache, SiteGround, WP Fastest Cache, Cloudflare) are cleared when bars are saved
+- Fixed: Fatal error on activation when another plugin loads an older shared module
 
 = Nov 1, 2026 - Version 3.2.3 =
 - Improved: Collapsed bar (toggle mode) now leaves a small tab in the bar's colors to expand it again, instead of a floating "+" button

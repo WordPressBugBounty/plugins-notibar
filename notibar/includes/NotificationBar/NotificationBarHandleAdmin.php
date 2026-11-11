@@ -86,7 +86,12 @@ trait NotificationBarHandleAdmin {
 		// URL when present, so the renderCustomizeStub callback never fires.
 		$url_encode = urlencode( 'autofocus[section]' );
 
-		$link = \NjtNotificationBar\notibar_license_usable() ? esc_url( admin_url( '/customize.php?' . $url_encode . '=njt_nofi_bars_section' ) ) : esc_url( admin_url( 'admin.php?page=notibar_pro-license' ) );
+		// Lite has no license page (edd-license-manager is excluded from the
+		// Lite zip), but another NinjaTeam Pro plugin can still define the
+		// global njt_edd_license_usable(), which reports false for 'notibar'.
+		// Never route Lite users to a page that does not exist.
+		$is_pro = defined( 'NJT_NOFI_IS_PRO' ) && NJT_NOFI_IS_PRO;
+		$link   = ( \NjtNotificationBar\notibar_license_usable() || ! $is_pro ) ? esc_url( admin_url( '/customize.php?' . $url_encode . '=njt_nofi_bars_section' ) ) : esc_url( admin_url( 'admin.php?page=notibar_pro-license' ) );
 
 		if ( isset( $submenu['notibar-customize'] ) ) {
 			foreach ( $submenu['notibar-customize'] as $k => $item ) {

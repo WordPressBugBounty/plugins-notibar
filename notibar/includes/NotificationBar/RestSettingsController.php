@@ -104,7 +104,8 @@ class RestSettingsController {
 	/**
 	 * POST /import
 	 *
-	 * Returns: { "replaced": { "bars": int, "global": bool, "tracking": int } }
+	 * Returns: { "replaced": { "bars": int, "global": bool, "tracking": int },
+	 *            "cache": { "purged": string[], "notice": bool } }
 	 */
 	public function handle_import( \WP_REST_Request $request ) {
 		$body = $request->get_body();
@@ -173,7 +174,11 @@ class RestSettingsController {
 		}
 
 
-		return new \WP_REST_Response( [ 'replaced' => $counts ], 200 );
+		// Purge full-page caches now (instead of at shutdown) so the result,
+		// including whether a manual purge is needed, rides on this response.
+		$cache = CachePurger::getInstance()->flush();
+
+		return new \WP_REST_Response( [ 'replaced' => $counts, 'cache' => $cache ], 200 );
 	}
 
 	/**
