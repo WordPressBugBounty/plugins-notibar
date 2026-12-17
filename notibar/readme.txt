@@ -3,9 +3,9 @@ Contributors: ninjateam
 Donate link: https://ninjateam.org/notibar-wordpress-notification-bar/?utm_source=wp-org&utm_medium=notibar
 Tags: notification bar, banner, top bar, announcement, cta
 Requires at least: 4.0
-Requires PHP: 5.3.1
-Tested up to: 7.1
-Stable tag: 3.2.4
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 3.2.5
 License: GPL-2.0+
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -135,11 +135,16 @@ Upon activation, you will see a new **Notibar** menu. Simply click to customize 
 
 == Changelog ==
 
+= Dec 17, 2026 - Version 3.2.5 =
+- Updated: Admin settings UI
+- Updated: The demo bar is now turned off by default on new installs. Sites with existing Notibar data are not affected
+- Fixed: Activating Notibar Pro while Notibar Lite is active now switches Lite off cleanly, with no PHP warnings
+
 = Nov 11, 2026 - Version 3.2.4 =
-- Added: Start from a template - ready-made bars for Black Friday, Cyber Monday and holidays
-- Added: "Copy to clipboard" button action, e.g. to let visitors copy a coupon code
+- Added: Start from a template – ready-made bars for Black Friday, Cyber Monday and holidays
+- Added: “Copy to clipboard” button action, e.g. to let visitors copy a coupon code
 - Added: Live cart variables {cart_total}, {cart_count} and {free_shipping_remaining} that stay correct behind page caches (Pro)
-- Added: Other plugins can add their own variables to the "Insert variable" picker (Pro)
+- Added: Other plugins can add their own variables to the “Insert variable” picker (Pro)
 - Added: Developer hooks for integrations
 - Improved: Page caches (WP Rocket, LiteSpeed, W3 Total Cache, WP Super Cache, SiteGround, WP Fastest Cache, Cloudflare) are cleared when bars are saved
 - Fixed: Fatal error on activation when another plugin loads an older shared module

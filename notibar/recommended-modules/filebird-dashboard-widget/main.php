@@ -55,6 +55,15 @@ if ( ! class_exists( 'FBDashboardWidgetMain' ) ) {
 					if ( ! $this->is_plugin_exist()
 						&& ( ! function_exists( 'njt_ads_toggle_is_enabled' ) || njt_ads_toggle_is_enabled( 'filebird-dashboard-widget' ) )
 					) {
+						// First sighting starts a 24h delay; the widget appears once it has passed.
+						$display_after = get_option( "{$this->plugin_prefix}_dashboard_widget_display_after" );
+						if ( false === $display_after ) {
+							update_option( "{$this->plugin_prefix}_dashboard_widget_display_after", time() + DAY_IN_SECONDS, false );
+							return;
+						}
+						if ( time() < (int) $display_after ) {
+							return;
+						}
 						add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
 						add_action( 'admin_footer', array( $this, 'add_global_script_styles' ) );
 						add_action( "wp_ajax_{$this->plugin_prefix}_dashboard_widget_install", array( $this, 'ajax_install_plugin' ) );
@@ -152,29 +161,30 @@ if ( ! class_exists( 'FBDashboardWidgetMain' ) ) {
 			}
 			check_ajax_referer( "{$this->plugin_prefix}_dashboard_widget_nonce", 'nonce', true );
 
-			$installed = $this->plugin_installer( 'filebird' );
-			if ( $installed === false ) {
-				wp_send_json_error( array( 'message' => $installed ) );
-			}
 			try {
-				$result = activate_plugin( 'filebird/filebird.php' );
-
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-				wp_send_json_success();
+				$this->plugin_installer( 'filebird' );
 			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+				wp_send_json_error( array( 'message' => $e->getMessage() ) );
 			}
+
+			$result = activate_plugin( 'filebird/filebird.php' );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			}
+			wp_send_json_success();
 		}
 
+		/**
+		 * Install a wp.org plugin by slug. Throws on any failure so the AJAX caller can
+		 * answer with a JSON error instead of a fatal 500.
+		 */
 		public function plugin_installer( $slug ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-ajax-upgrader-skin.php';
 			require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
 
-			$api      = plugins_api(
+			$api = plugins_api(
 				'plugin_information',
 				array(
 					'slug'   => $slug,
@@ -194,18 +204,22 @@ if ( ! class_exists( 'FBDashboardWidgetMain' ) ) {
 					),
 				)
 			);
+			if ( is_wp_error( $api ) ) {
+				throw new \Exception( esc_html( $api->get_error_message() ) );
+			}
+
 			$skin     = new \WP_Ajax_Upgrader_Skin();
 			$upgrader = new \Plugin_Upgrader( $skin );
-			try {
-				$result = $upgrader->install( $api->download_link );
+			$result   = $upgrader->install( $api->download_link );
 
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-
-				return true;
-			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+			if ( is_wp_error( $result ) ) {
+				throw new \Exception( esc_html( $result->get_error_message() ) );
+			}
+			if ( $skin->get_errors()->has_errors() ) {
+				throw new \Exception( esc_html( $skin->get_error_messages() ) );
+			}
+			if ( true !== $result ) {
+				throw new \Exception( 'Could not install the plugin.' );
 			}
 		}
 	}

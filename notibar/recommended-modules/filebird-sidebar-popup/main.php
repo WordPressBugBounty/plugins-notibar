@@ -96,7 +96,11 @@ if ( ! class_exists( 'FBSidebarPopup' ) ) {
 			add_action(
 				'init',
 				function () {
-					if ( ! $this->is_plugin_exist()
+					// Only users who can dismiss it (see ajax_hide) may see it, or the close
+					// button 403s and the widget returns on every reload (e.g. DISALLOW_FILE_MODS,
+					// multisite sub-site admins, Editors).
+					if ( current_user_can( 'install_plugins' )
+						&& ! $this->is_plugin_exist()
 						&& ( ! function_exists( 'njt_ads_toggle_is_enabled' ) || njt_ads_toggle_is_enabled( 'filebird-sidebar-popup' ) )
 					) {
 						$this->media_page        = get_option( "{$this->plugin_prefix}_sidebar_popup_media_page" ); //Save the next time notification will appear
@@ -115,14 +119,19 @@ if ( ! class_exists( 'FBSidebarPopup' ) ) {
 
 		public function need_update_option( $media_page, $post_page, $product_page ) {
 			$time = time() +($this->display_after * 60 * 60);
+			// Keep the in-memory copies in sync so the very first visit honours the delay
+			// instead of seeing `false` and rendering right away.
 			if($media_page == false) {
 				update_option( "{$this->plugin_prefix}_sidebar_popup_media_page", $time );
+				$this->media_page = $time;
 			}
 			if($post_page == false) {
 				update_option( "{$this->plugin_prefix}_sidebar_post_page", $time );
+				$this->post_page = $time;
 			}
 			if($product_page == false) {
 				update_option( "{$this->plugin_prefix}_sidebar_product_page", $time );
+				$this->product_page = $time;
 			}
 		}
 
@@ -149,7 +158,7 @@ if ( ! class_exists( 'FBSidebarPopup' ) ) {
 				$show_popup = true;
 			}
 
-			wp_register_script( "{$this->plugin_prefix}-sidebar-popup", $this->plugin_dir_url . 'assets/js/script.js', array( 'jquery' ), '1.0', true );
+			wp_register_script( "{$this->plugin_prefix}-sidebar-popup", $this->plugin_dir_url . 'assets/js/script.js', array( 'jquery' ), '1.3.1', true );
 			wp_localize_script(
 				"{$this->plugin_prefix}-sidebar-popup",
 				'FBSidebarPopup',
@@ -388,29 +397,30 @@ if ( ! class_exists( 'FBSidebarPopup' ) ) {
 			}
 			check_ajax_referer( "{$this->plugin_prefix}_sidebar_popup_nonce", 'nonce', true );
 
-			$installed = $this->plugin_installer( 'filebird' );
-			if ( $installed === false ) {
-				wp_send_json_error( array( 'message' => $installed ) );
-			}
 			try {
-				$result = activate_plugin( 'filebird/filebird.php' );
-
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-				wp_send_json_success();
+				$this->plugin_installer( 'filebird' );
 			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+				wp_send_json_error( array( 'message' => $e->getMessage() ) );
 			}
+
+			$result = activate_plugin( 'filebird/filebird.php' );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			}
+			wp_send_json_success();
 		}
 
+		/**
+		 * Install a wp.org plugin by slug. Throws on any failure so the AJAX caller can
+		 * answer with a JSON error instead of a fatal 500.
+		 */
 		public function plugin_installer( $slug ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-ajax-upgrader-skin.php';
 			require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
 
-			$api      = plugins_api(
+			$api = plugins_api(
 				'plugin_information',
 				array(
 					'slug'   => $slug,
@@ -430,26 +440,28 @@ if ( ! class_exists( 'FBSidebarPopup' ) ) {
 					),
 				)
 			);
+			if ( is_wp_error( $api ) ) {
+				throw new \Exception( esc_html( $api->get_error_message() ) );
+			}
+
 			$skin     = new \WP_Ajax_Upgrader_Skin();
 			$upgrader = new \Plugin_Upgrader( $skin );
-			try {
-				$result = $upgrader->install( $api->download_link );
+			$result   = $upgrader->install( $api->download_link );
 
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-
-				return true;
-			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+			if ( is_wp_error( $result ) ) {
+				throw new \Exception( esc_html( $result->get_error_message() ) );
+			}
+			if ( $skin->get_errors()->has_errors() ) {
+				throw new \Exception( esc_html( $skin->get_error_messages() ) );
+			}
+			if ( true !== $result ) {
+				throw new \Exception( 'Could not install the plugin.' );
 			}
 		}
 
 		public function ajax_hide() {
 			check_ajax_referer( "{$this->plugin_prefix}_sidebar_popup_nonce", 'nonce', true );
-			// LOCAL edit (gitignored, synced from cross-sell-manager) — not upstream yet. Will silently
-			// revert next `bin/pull-modules.php` sync unless re-applied or ported upstream. Matches the
-			// capability check already used to gate rendering the popup in add_global_script_styles().
+			// Same capability that gates rendering in do_hooks().
 			if ( ! current_user_can( 'install_plugins' ) ) {
 				wp_send_json_error( null, 403 );
 			}

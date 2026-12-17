@@ -57,6 +57,7 @@ jQuery(document).ready(function () {
       data: {
         action: "filebird_sidebar_popup_hide",
         type: "media",
+        dont_show_again: true,
         nonce: FBSidebarPopup.nonce,
       },
       beforeSend: function () {

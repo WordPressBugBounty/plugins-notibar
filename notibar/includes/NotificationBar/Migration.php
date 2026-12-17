@@ -404,6 +404,9 @@ class Migration {
 
 		if ( false !== $l['njt_nofi_enable_bar'] ) {
 			$bar['enabled'] = (bool) $l['njt_nofi_enable_bar'];
+		} elseif ( ! array_filter( $l, static fn( $v ) => false !== $v ) ) {
+			// Fresh install (no v2 settings): the demo bar starts disabled.
+			$bar['enabled'] = false;
 		}
 
 		$this->applyContentMapping( $bar, $l );

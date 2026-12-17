@@ -54,7 +54,10 @@ if ( ! class_exists( 'FBPluginsPageNotification' ) ) {
 			add_action(
 				'init',
 				function () {
-					if ( ! $this->is_plugin_exist()
+					// Only users who can dismiss it (see ajax_hide_notification) may see it, or
+					// "No, thanks" 403s and the notice returns on every reload.
+					if ( current_user_can( 'install_plugins' )
+						&& ! $this->is_plugin_exist()
 						&& ( ! function_exists( 'njt_ads_toggle_is_enabled' ) || njt_ads_toggle_is_enabled( 'filebird-plugins-page-notification' ) )
 					) {
 					 	$notification_option = get_option( "{$this->plugin_prefix}_plugins_page_notification" );
@@ -165,29 +168,30 @@ if ( ! class_exists( 'FBPluginsPageNotification' ) ) {
 			}
 			check_ajax_referer( "{$this->plugin_prefix}_plugins_page_notification_nonce", 'nonce', true );
 
-			$installed = $this->plugin_installer( 'filebird' );
-			if ( $installed === false ) {
-				wp_send_json_error( array( 'message' => $installed ) );
-			}
 			try {
-				$result = activate_plugin( 'filebird/filebird.php' );
-
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-				wp_send_json_success();
+				$this->plugin_installer( 'filebird' );
 			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+				wp_send_json_error( array( 'message' => $e->getMessage() ) );
 			}
+
+			$result = activate_plugin( 'filebird/filebird.php' );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			}
+			wp_send_json_success();
 		}
 
+		/**
+		 * Install a wp.org plugin by slug. Throws on any failure so the AJAX caller can
+		 * answer with a JSON error instead of a fatal 500.
+		 */
 		public function plugin_installer( $slug ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-ajax-upgrader-skin.php';
 			require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
 
-			$api      = plugins_api(
+			$api = plugins_api(
 				'plugin_information',
 				array(
 					'slug'   => $slug,
@@ -207,24 +211,26 @@ if ( ! class_exists( 'FBPluginsPageNotification' ) ) {
 					),
 				)
 			);
+			if ( is_wp_error( $api ) ) {
+				throw new \Exception( esc_html( $api->get_error_message() ) );
+			}
+
 			$skin     = new \WP_Ajax_Upgrader_Skin();
 			$upgrader = new \Plugin_Upgrader( $skin );
-			try {
-				$result = $upgrader->install( $api->download_link );
+			$result   = $upgrader->install( $api->download_link );
 
-				if ( is_wp_error( $result ) ) {
-					throw new \Exception( $result->get_error_message() );
-				}
-
-				return true;
-			} catch ( \Exception $e ) {
-				throw new \Exception( esc_html( $e->getMessage() ) );
+			if ( is_wp_error( $result ) ) {
+				throw new \Exception( esc_html( $result->get_error_message() ) );
+			}
+			if ( $skin->get_errors()->has_errors() ) {
+				throw new \Exception( esc_html( $skin->get_error_messages() ) );
+			}
+			if ( true !== $result ) {
+				throw new \Exception( 'Could not install the plugin.' );
 			}
 		}
 
-		// LOCAL edit (gitignored, synced from cross-sell-manager) — not upstream yet. Will silently
-		// revert next `bin/pull-modules.php` sync unless re-applied or ported upstream. Matches the
-		// capability check already used to gate rendering the notice in add_global_script_styles().
+		// Same capability that gates rendering in do_hooks().
 		public function ajax_set_notification() {
 			check_ajax_referer( "{$this->plugin_prefix}_plugins_page_notification_nonce", 'nonce', true );
 			if ( ! current_user_can( 'install_plugins' ) ) {

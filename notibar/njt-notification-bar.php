@@ -3,7 +3,8 @@
  * Plugin Name: Notibar - WordPress Notification Bar
  * Plugin URI: https://ninjateam.org/notibar-wordpress-notification-bar
  * Description: Multiple notification bars with React-powered Customizer editor, live preview, rotation mode, and per-bar display rules.
- * Version: 3.2.4
+ * Version: 3.2.5
+ * Requires PHP: 7.4
  * Author: Ninja Team
  * Author URI: https://ninjateam.org
  * Text Domain: notibar
@@ -16,8 +17,26 @@ namespace NjtNotificationBar;
 
 defined('ABSPATH') || exit;
 
+
+// One Notibar per request. When Pro and Lite are both active, the copy that
+// loads second stops here before defining anything, so there are no
+// "constant already defined" warnings, duplicate hooks or REST routes. Lite
+// (always the notibar/ slug) also steps aside when Pro is active but has not
+// loaded yet, e.g. Lite network-activated, so Pro runs the request instead.
+if ( defined( 'NJT_NOFI_VERSION' ) ) {
+  return;
+}
+if ( 'notibar/njt-notification-bar.php' === plugin_basename( __FILE__ ) && ( static function () {
+  $pro    = 'notibar-pro/njt-notification-bar.php';
+  $active = in_array( $pro, (array) get_option( 'active_plugins', array() ), true )
+    || ( is_multisite() && isset( ( (array) get_site_option( 'active_sitewide_plugins', array() ) )[ $pro ] ) );
+  return $active && file_exists( WP_PLUGIN_DIR . '/' . $pro );
+} )() ) {
+  return;
+}
+
 define('NJT_NOFI_PREFIX', 'njt_nofi');
-define('NJT_NOFI_VERSION', '3.2.4');
+define('NJT_NOFI_VERSION', '3.2.5');
 
 define('NJT_NOFI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('NJT_NOFI_PLUGIN_PATH', plugin_dir_path(__FILE__));
@@ -31,7 +50,6 @@ define('NJT_NOFI_UPGRADE_URL', 'https://ninjateam.org/notibar-wordpress-notifica
 // Edition flag (Pro vs Lite). Defines NJT_NOFI_IS_PRO; Lite build swaps this
 // file via build-tools/pro-manifest.json. Drives locked/badged Pro UI in Lite.
 require_once __DIR__ . '/includes/edition.php';
-
 
 spl_autoload_register(function ($class) {
   $prefix = __NAMESPACE__; // project-specific namespace prefix
@@ -93,7 +111,7 @@ $GLOBALS['yay_reviews_plugins'][] = [
 	'name' => 'Notibar - WordPress Notification Bar',
 	'option_name' => 'notibar_review',
 	'textdomain' => 'notibar',
-	'display_time' => 1, // after 3 days
+	'display_time' => 1, // after 1 day
 	'review_link' => 'https://wordpress.org/support/plugin/notibar/reviews/#new-post',
 	'display_pages' => function (){
     if ( ! function_exists('get_current_screen') ) {

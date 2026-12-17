@@ -2,7 +2,7 @@
 
 **Multiple notification bars with React-powered Customizer editor, live preview, rotation mode, and per-bar display rules.**
 
-Current version: **3.1.2** | Minimum PHP: **5.3.1** | Minimum WP: **4.0** | Tested to: **7.0**
+Current version: **3.2.5** | Minimum PHP: **7.4** | Minimum WP: **4.0** | Tested to: **7.2**
 
 https://ninjateam.org/notibar-wordpress-notification-bar/
 
@@ -72,7 +72,7 @@ For more examples and use cases, see [docs/project-overview-pdr.md](./docs/proje
 
 | Layer | Tech | Notes |
 |-------|------|-------|
-| **Backend** | PHP 5.3.1+ | PSR-4 namespaced; `NjtNotificationBar\` |
+| **Backend** | PHP 7.4+ | PSR-4 namespaced; `NjtNotificationBar\` |
 | **Admin UI** | React 18 (via @wordpress/element) | SPA in Customizer, settings page |
 | **Frontend JS** | Vanilla JS | No deps; handles filtering, rotation, dismissal, tracking |
 | **Styling** | SCSS (built to CSS) | Custom properties for colors; z-index 10000 |
@@ -348,8 +348,8 @@ add_filter( 'njt_nofi_dynamic_tokens', function ( array $tokens, array $ctx ) {
 
 ## Compatibility
 
-- **WordPress**: 4.0 – 7.0
-- **PHP**: 5.3.1 – current
+- **WordPress**: 4.0 – 7.2
+- **PHP**: 7.4 – current
 - **Themes**: Core + 11 built-in theme patches (Divi, Essentials, Nayma, Konte, Enfold, Uncode, Uptime Child, Themify Ultra, Salient, Radiate Child, AccessPress Parallax Pro)
 - **Plugins**: WPML/ST, WooCommerce (cpt rules), page builders
 

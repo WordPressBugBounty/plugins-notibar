@@ -31,6 +31,10 @@ if ( ! class_exists( 'YayReviewMain' ) ) {
 			}
 
 			foreach ($yay_reviews_plugins as $plugin) {
+				$plugin = self::normalize_plugin( $plugin );
+				if ( null === $plugin ) {
+					continue;
+				}
 				$option = get_option( $plugin['option_name'], false );
 				if ( false === $option ) {
 					self::update_time_display($plugin['option_name'], $plugin['display_time']);
@@ -49,6 +53,33 @@ if ( ! class_exists( 'YayReviewMain' ) ) {
 				add_action( 'admin_notices', array( $this, 'give_review' ) );
 			}
 		}
+
+        /**
+         * Fill defaults for an entry in $yay_reviews_plugins. Returns null when the entry
+         * can't work at all (no slug or option_name), so it is skipped instead of warning.
+         *
+         * Defaults: display_time = 1 day, display_pages = none (the notice still shows on
+         * the Plugins screen), name = slug.
+         */
+        private static function normalize_plugin( $plugin ) {
+            if ( ! is_array( $plugin ) || empty( $plugin['slug'] ) || empty( $plugin['option_name'] ) ) {
+                return null;
+            }
+            $plugin = array_merge(
+                array(
+                    'name'        => $plugin['slug'],
+                    'review_link' => '',
+                ),
+                $plugin
+            );
+            if ( ! isset( $plugin['display_time'] ) || ! is_numeric( $plugin['display_time'] ) ) {
+                $plugin['display_time'] = 1;
+            }
+            if ( ! isset( $plugin['display_pages'] ) || ! is_callable( $plugin['display_pages'] ) ) {
+                $plugin['display_pages'] = '__return_false';
+            }
+            return $plugin;
+        }
 
         public function check_nonce( $nonce ) {
             if ( ! wp_verify_nonce( $nonce, 'yay_review_nonce' ) ) {
